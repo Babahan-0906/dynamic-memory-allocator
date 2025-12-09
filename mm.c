@@ -24,6 +24,12 @@
 
 
 #define SIZE_T_SIZE (ALIGN(sizeof(size_t)))
+#define WSIZE 4
+#define DSIZE 8
+#define CHUNKSIZE (1<<12) // extend heap by 2^12 bytes
+
+#define PACK(size, alloc) ((size) | (alloc)) // create a header/footer word
+
 
 /* 
  * mm_init - initialize the malloc package.
