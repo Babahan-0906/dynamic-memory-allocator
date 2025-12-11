@@ -81,6 +81,23 @@ void store_free_block(void *bp)
     free_list[free_block_class_index] = bp;
 }
 
+void delete_node(void *bp)
+{
+    size_t size = GET_SIZE(HDRP(bp));
+    int free_block_class_index = get_free_block_class(size);
+
+    void *current_block = bp;
+    void *prev_block = GET(PREV_PTR_LOC(bp));
+    void *next_block = GET(NEXT_PTR_LOC(bp));
+
+    if (prev_block == NULL)
+        free_list[free_block_class_index] = next_block;
+    if (prev_block != NULL)
+        PUT(NEXT_PTR_LOC(prev_block), next_block);
+    if (next_block != NULL)
+        PUT(PREV_PTR_LOC(next_block), PREV);
+}
+
 static void *coalesce(void *bp)
 {
     // so this function should recieve a pointer, which is currently freed block
