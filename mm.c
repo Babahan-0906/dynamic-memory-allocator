@@ -52,7 +52,7 @@ static void *coalesce(void *bp)
     // check if one block behind is allocated or not, check the block after footer of bp whether its allocated or not
     // if allocated merge
     size_t prev_alloc = GET_ALLOC(FTRP(PREV_BLKP(bp)));
-    size_t next_alloc = GET_ALLOC(FTRP(NEXT_BLKP(bp)));
+    size_t next_alloc = GET_ALLOC(HDRP(NEXT_BLKP(bp)));
     size_t size = GET_SIZE(HDRP(bp));
 
     if (next_alloc  &&  prev_alloc) // nothing to coalesce
@@ -115,16 +115,24 @@ int mm_init(void)
 static void *first_fit(size_t size_alloc)
 {
     char* curr = heap_head;
-    while (GET_SIZE(HDRP(curr)) != 0 && GET_ALLOC(HDRP(curr)) != 1)
+    while (!(GET_SIZE(HDRP(curr)) == 0 && GET_ALLOC(HDRP(curr)) == 1))
     {
         if (GET_ALLOC(HDRP(curr)) == 0)
         {
             if (size_alloc <= GET_SIZE(HDRP(curr)))
+            {
+                // PUT(HDRP(curr), PACK())
                 return curr;
+            }
         }
-        curr += WSIZE;
+        curr = NEXT_BLKP(curr);
     }
     return NULL;
+}
+
+void place(void *bp, size_t size)
+{
+    // if ()
 }
 
 /* 
