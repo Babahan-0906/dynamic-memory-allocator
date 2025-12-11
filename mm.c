@@ -181,7 +181,6 @@ int mm_init(void)
     
     if ((first_empty_block = extend_heap(CHUNKSIZE/WSIZE)) == NULL)
         return -1;
-    store_free_block(first_empty_block);
     return 0;
 }
 
