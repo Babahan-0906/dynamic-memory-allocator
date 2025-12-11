@@ -303,4 +303,15 @@ int mm_check()
         printf("(error) prologue footer incorrect\n");
         return 0;
     }
+
+    bp = NEXT_BLKP(heap_head);
+    while (GET_SIZE(HDRP(bp)) > 0)
+        bp = NEXT_BLKP(bp);
+
+    if (GET_SIZE(HDRP(bp)) != 0 || !GET_ALLOC(HDRP(bp))) {
+        printf("(error) epilog incorrect\n");
+        return 0;
+    }
+
+    return 1;
 }
