@@ -151,6 +151,7 @@ static void *extend_heap(size_t words)
  */
 int mm_init(void)
 {
+    void *first_empty_block;
     if ((heap_head = mem_sbrk(4*WSIZE)) == (void *)-1)
         return -1;
     PUT(heap_head, 0);
@@ -159,8 +160,9 @@ int mm_init(void)
     PUT(heap_head + (3*WSIZE), PACK(0, 1));
     heap_head += (2*WSIZE);
     
-    if (extend_heap(CHUNKSIZE/WSIZE) == NULL)
+    if ((first_empty_block = extend_heap(CHUNKSIZE/WSIZE)) == NULL)
         return -1;
+    store_free_block(first_empty_block);
     return 0;
 }
 
