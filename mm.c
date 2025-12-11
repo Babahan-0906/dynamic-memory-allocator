@@ -28,6 +28,8 @@
 #define DSIZE 8
 #define CHUNKSIZE (1<<12) // extend heap by 2^12 bytes
 
+#define MAX(x, y) ((x) > (y) ? (x) : (y))
+
 #define PACK(size, alloc) ((size) | (alloc)) // create a header/footer word
 
 #define GET(p) (*(unsigned int *)(p))
@@ -86,9 +88,9 @@ static void *extend_heap(size_t words)
     size = (words % 2) ? (words+1) * WSIZE : words * WSIZE;
     if ((long)(bp = mem_sbrk(size)) == -1)
         return NULL;
-    PUT(HDRP(bp), PACK(size, O));
-    PUT(FTRP(bp), PACK(size, O));
-    PUT(HDRP(NEXT_BLKP(bp), PACK(O, 1)));
+    PUT(HDRP(bp), PACK(size, 0));
+    PUT(FTRP(bp), PACK(size, 0));
+    PUT(HDRP(NEXT_BLKP(bp)), PACK(0, 1));
     return coalesce(bp);
 }
 
@@ -99,18 +101,18 @@ int mm_init(void)
 {
     if ((heap_head = mem_sbrk(4*WSIZE)) == (void *)-1)
         return -1;
-    PUT(heap_head, O);
+    PUT(heap_head, 0);
     PUT(heap_head + (1*WSIZE), PACK(DSIZE, 1));
     PUT(heap_head + (2*WSIZE), PACK(DSIZE, 1));
-    PUT(heap_head + (3*WSIZE), PACK(O, 1));
+    PUT(heap_head + (3*WSIZE), PACK(0, 1));
     heap_head += (2*WSIZE);
     
     if (extend_heap(CHUNKSIZE/WSIZE) == NULL)
         return -1;
-    return O;
+    return 0;
 }
 
-void first_fit(size_t size_alloc)
+static void *first_fit(size_t size_alloc)
 {
     char* curr = heap_head;
     while (GET_SIZE(HDRP(curr)) != 0 && GET_ALLOC(HDRP(curr)) != 1)
@@ -136,6 +138,7 @@ void *mm_malloc(size_t size)
     */
     size_t asize;
     size_t extend_size;
+    char *bp;
 
     if (size == 0)
         return NULL;
@@ -151,7 +154,7 @@ void *mm_malloc(size_t size)
         return bp;
     }
     extend_size = MAX(asize, CHUNKSIZE);
-    if ((bp == extend_heap(extend_size / WSIZE) == NULL))
+    if ((bp = extend_heap(extend_size / WSIZE)) == NULL)
         return NULL;
     // place(bp, asize)
     return bp;
