@@ -1,11 +1,6 @@
 /*
  * mm-naive.c - The fastest, least memory-efficient malloc package.
  * 
- * In this naive approach, a block is allocated by simply incrementing
- * the brk pointer.  A block is pure payload. There are no headers or
- * footers.  Blocks are never coalesced or reused. Realloc is
- * implemented directly using mm_malloc and mm_free.
- *
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,11 +21,11 @@
 #define SIZE_T_SIZE (ALIGN(sizeof(size_t)))
 #define WSIZE 4
 #define DSIZE 8
-#define CHUNKSIZE (1<<12) // extend heap by 2^12 bytes
+#define CHUNKSIZE (1<<12)
 
 #define MAX(x, y) ((x) > (y) ? (x) : (y))
 
-#define PACK(size, alloc) ((size) | (alloc)) // create a header/footer word
+#define PACK(size, alloc) ((size) | (alloc))
 
 #define GET(p) (*(unsigned int *)(p))
 #define PUT(p, val) (*(unsigned int *)(p) = (val))
@@ -38,28 +33,26 @@
 #define GET_PTR(p) (*(void **)(p))
 #define PUT_PTR(p, val) (*(void **)(p) = (val))
 
-#define GET_SIZE(p) (GET(p) & ~0x7) // get size of block
-#define GET_ALLOC(p)(GET(p) & 0x1) // check allocated bit or/not
+#define GET_SIZE(p) (GET(p) & ~0x7)
+#define GET_ALLOC(p)(GET(p) & 0x1)
 
 #define HDRP(bp) ((char *)(bp) - WSIZE)
-#define FTRP(bp) ((char *)(bp) + GET_SIZE(HDRP(bp)) - DSIZE) // here DSIZE acccounts  ()
+#define FTRP(bp) ((char *)(bp) + GET_SIZE(HDRP(bp)) - DSIZE)
 
 #define NEXT_BLKP(bp) ((char *)(bp) + GET_SIZE(((char *)(bp) - WSIZE)))
 #define PREV_BLKP(bp) ((char *)(bp) - GET_SIZE(((char *)(bp) - DSIZE)))
 
 #define PREV_PTR_LOC(bp)  ((char *)(bp))
 #define NEXT_PTR_LOC(bp)  ((char *)(bp) + DSIZE)
+
 #define CLASS_SIZE 20
-/*
-index 2^0 - size 1
-index 2^1 - size 2
-index 2^2 - size 4
-..
-index 2^20 - size 2^20
-*/
+
 static void *free_list[CLASS_SIZE];
 static char *heap_head;
 
+int mm_check();
+
+/* class selection function */
 int get_free_block_class(size_t size)
 {
     // dry run: 5 / 2 -> 2 / 2 -> 1 / 2 -> 0 => 3, 2^3 = 8;
@@ -82,6 +75,8 @@ void store_free_block(void *bp)
     if (free_list[free_block_class_index] != NULL)
         PUT_PTR(PREV_PTR_LOC(free_list[free_block_class_index]), bp);
     free_list[free_block_class_index] = bp;
+
+    printf("mm_check at store_free_block: %d\n", mm_check());
 }
 
 void delete_node(void *bp)
@@ -99,6 +94,8 @@ void delete_node(void *bp)
         PUT_PTR(NEXT_PTR_LOC(prev_block), next_block);
     if (next_block != NULL)
         PUT_PTR(PREV_PTR_LOC(next_block), prev_block);
+
+    printf("mm_check at delete_node: %d\n", mm_check());
 }
 
 static void *coalesce(void *bp)
@@ -110,13 +107,14 @@ static void *coalesce(void *bp)
     size_t next_alloc = GET_ALLOC(HDRP(NEXT_BLKP(bp)));
     size_t size = GET_SIZE(HDRP(bp));
 
-    if (next_alloc  &&  prev_alloc) // nothing to coalesce
+    if (next_alloc  &&  prev_alloc)
     {
         store_free_block(bp);
+        printf("mm_check at coalesce: %d\n", mm_check());
         return bp;
     }
     
-    if (!prev_alloc  &&  next_alloc) // coalesce with prev block
+    if (!prev_alloc  &&  next_alloc)
     {
         delete_node(PREV_BLKP(bp));
 
@@ -127,7 +125,7 @@ static void *coalesce(void *bp)
 
         store_free_block(bp);
     }
-    else if (!next_alloc  &&  prev_alloc) // coalesce with next block
+    else if (!next_alloc  &&  prev_alloc)
     {
         delete_node(PREV_BLKP(bp));
 
@@ -149,6 +147,8 @@ static void *coalesce(void *bp)
 
         store_free_block(bp);
     }
+
+    printf("mm_check at coalesce: %d\n", mm_check());
     return bp;
 }
 
@@ -159,20 +159,23 @@ static void *extend_heap(size_t words)
     size = (words % 2) ? (words+1) * WSIZE : words * WSIZE;
     if ((long)(bp = mem_sbrk(size)) == -1)
         return NULL;
+
     PUT(HDRP(bp), PACK(size, 0));
     PUT(FTRP(bp), PACK(size, 0));
     PUT(HDRP(NEXT_BLKP(bp)), PACK(0, 1));
-    return coalesce(bp);
+
+    bp = coalesce(bp);
+
+    printf("mm_check at extend_heap: %d\n", mm_check());
+    return bp;
 }
 
-/* 
- * mm_init - initialize the malloc package.
- */
 int mm_init(void)
 {
     void *first_empty_block;
     if ((heap_head = mem_sbrk(4*WSIZE)) == (void *)-1)
         return -1;
+
     PUT(heap_head, 0);
     PUT(heap_head + (1*WSIZE), PACK(DSIZE, 1));
     PUT(heap_head + (2*WSIZE), PACK(DSIZE, 1));
@@ -181,6 +184,8 @@ int mm_init(void)
     
     if ((first_empty_block = extend_heap(CHUNKSIZE/WSIZE)) == NULL)
         return -1;
+
+    printf("mm_check at mm_init: %d\n", mm_check());
     return 0;
 }
 
@@ -189,7 +194,7 @@ void place(void *bp, size_t asize)
     size_t org_size = GET_SIZE(HDRP(bp));
     delete_node(bp);
 
-    if ((org_size - asize) >= (2 * DSIZE)) // if remainder big enough then try splitting
+    if ((org_size - asize) >= (2 * DSIZE))
     {
         PUT(HDRP(bp), PACK(asize, 1));
         PUT(FTRP(bp), PACK(asize, 1));
@@ -205,6 +210,8 @@ void place(void *bp, size_t asize)
         PUT(HDRP(bp), PACK(org_size, 1));
         PUT(FTRP(bp), PACK(org_size, 1));
     }
+
+    printf("mm_check at place: %d\n", mm_check());
 }
 
 /* 
@@ -213,9 +220,8 @@ void place(void *bp, size_t asize)
  */
 void *mm_malloc(size_t size)
 {
-    /*
-    so here i should go through my heap header pointer, and check each blocks header ifts free and fits the size
-    */
+    printf("mm_check at mm_malloc: %d\n", mm_check());
+
     size_t asize;
     size_t extend_size;
     char *bp;
@@ -238,17 +244,20 @@ void *mm_malloc(size_t size)
             if (GET_SIZE(HDRP(bp)) >= asize)
             {
                 place(bp, asize);
+                printf("mm_check at mm_malloc: %d\n", mm_check());
                 return bp;
             }
             bp = GET_PTR(NEXT_PTR_LOC(bp));
         }
     }
 
-    //----
     extend_size = MAX(asize, CHUNKSIZE);
     if ((bp = extend_heap(extend_size / WSIZE)) == NULL)
         return NULL;
+
     place(bp, asize);
+
+    printf("mm_check at mm_malloc: %d\n", mm_check());
     return bp;
 }
 
@@ -257,10 +266,14 @@ void *mm_malloc(size_t size)
  */
 void mm_free(void *ptr)
 {
+    printf("mm_check at mm_free: %d\n", mm_check());
+
     size_t size = GET_SIZE(HDRP(ptr));
     PUT(HDRP(ptr), PACK(size, 0));
     PUT(FTRP(ptr), PACK(size, 0));
     coalesce(ptr);
+
+    printf("mm_check at mm_free: %d\n", mm_check());
 }
 
 /*
@@ -268,6 +281,8 @@ void mm_free(void *ptr)
  */
 void *mm_realloc(void *ptr, size_t size)
 {
+    printf("mm_check at mm_realloc: %d\n", mm_check());
+
     void *oldptr = ptr;
     void *newptr;
     size_t copySize;
@@ -275,23 +290,20 @@ void *mm_realloc(void *ptr, size_t size)
     newptr = mm_malloc(size);
     if (newptr == NULL)
       return NULL;
+
     copySize = *(size_t *)((char *)oldptr - SIZE_T_SIZE);
     if (size < copySize)
       copySize = size;
+
     memcpy(newptr, oldptr, copySize);
     mm_free(oldptr);
+
+    printf("mm_check at mm_realloc: %d\n", mm_check());
     return newptr;
 }
 
 int mm_check()
 {
-    /*
-    - check prologoue & epilogue
-    - check header footer of each block
-    - check for coalescednes, i.e if two free block combined
-    - if free blocks marked free (prev/next ptrs, 0 bit)
-    - 
-    */
     void *bp;
 
     if (GET_SIZE(HDRP(heap_head)) != DSIZE || !GET_ALLOC(HDRP(heap_head))) {
