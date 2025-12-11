@@ -46,8 +46,28 @@
 
 #define PREV_PTR_LOC(bp)  ((char *)(bp))
 #define NEXT_PTR_LOC(bp)  ((char *)(bp) + WSIZE)
-
+#define CLASS_SIZE 20;
+/*
+index 2^0 - size 1
+index 2^1 - size 2
+index 2^2 - size 4
+..
+index 2^20 - size 2^20
+*/
+static void *free_list[CLASS_SIZE];
 static char *heap_head;
+
+int get_free_block_class(size_t size)
+{
+    // dry run: 5 / 2 -> 2 / 2 -> 1 / 2 -> 0 => 3, 2^3 = 8;
+    int count = 0;
+    while (size != 0)
+    {
+        count ++;
+        size /= 2;
+    }
+    return count;
+}
 
 static void *coalesce(void *bp)
 {
