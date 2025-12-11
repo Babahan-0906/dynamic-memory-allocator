@@ -35,6 +35,9 @@
 #define GET(p) (*(unsigned int *)(p))
 #define PUT(p, val) (*(unsigned int *)(p) = (val))
 
+#define GET_PTR(p) (*(void **)(p))
+#define PUT_PTR(p, val) (*(void **)(p) = (val))
+
 #define GET_SIZE(p) (GET(p) & ~0x7) // get size of block
 #define GET_ALLOC(p)(GET(p) & 0x1) // check allocated bit or/not
 
@@ -74,10 +77,10 @@ void store_free_block(void *bp)
     size_t size = GET_SIZE(HDRP(bp));
     int free_block_class_index = get_free_block_class(size);
 
-    PUT(NEXT_PTR_LOC(bp), free_list[free_block_class_index]);
-    PUT(PREV_PTR_LOC(bp), NULL);
-    if (GET(free_list[free_block_class_index]) != NULL)
-        PUT(PREV_PTR_LOC(free_list[free_block_class_index]), bp);
+    PUT_PTR(NEXT_PTR_LOC(bp), free_list[free_block_class_index]);
+    PUT_PTR(PREV_PTR_LOC(bp), NULL);
+    if (GET_PTR(free_list[free_block_class_index]) != NULL)
+        PUT_PTR(PREV_PTR_LOC(free_list[free_block_class_index]), bp);
     free_list[free_block_class_index] = bp;
 }
 
@@ -87,15 +90,15 @@ void delete_node(void *bp)
     int free_block_class_index = get_free_block_class(size);
 
     void *current_block = bp;
-    void *prev_block = GET(PREV_PTR_LOC(bp));
-    void *next_block = GET(NEXT_PTR_LOC(bp));
+    void *prev_block = GET_PTR(PREV_PTR_LOC(bp));
+    void *next_block = GET_PTR(NEXT_PTR_LOC(bp));
 
     if (prev_block == NULL)
         free_list[free_block_class_index] = next_block;
     if (prev_block != NULL)
-        PUT(NEXT_PTR_LOC(prev_block), next_block);
+        PUT_PTR(NEXT_PTR_LOC(prev_block), next_block);
     if (next_block != NULL)
-        PUT(PREV_PTR_LOC(next_block), prev_block);
+        PUT_PTR(PREV_PTR_LOC(next_block), prev_block);
 }
 
 static void *coalesce(void *bp)
@@ -185,7 +188,7 @@ void *mm_malloc(size_t size)
     size_t extend_size;
     char *bp;
     int free_block_class_index;
-    void remaining_free_block;
+    char *remaining_free_block;
 
     if (size == 0)
         return NULL;
