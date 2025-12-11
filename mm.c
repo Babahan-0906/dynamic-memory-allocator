@@ -79,7 +79,7 @@ void store_free_block(void *bp)
 
     PUT_PTR(NEXT_PTR_LOC(bp), free_list[free_block_class_index]);
     PUT_PTR(PREV_PTR_LOC(bp), NULL);
-    if (GET_PTR(free_list[free_block_class_index]) != NULL)
+    if (free_list[free_block_class_index] != NULL)
         PUT_PTR(PREV_PTR_LOC(free_list[free_block_class_index]), bp);
     free_list[free_block_class_index] = bp;
 }
@@ -236,9 +236,9 @@ void *mm_malloc(size_t size)
         bp = free_list[i];
         while (bp != NULL)
         {
-            if (GET_SIZE(HDRP(free_list[i])) >= asize)
+            if (GET_SIZE(HDRP(bp)) >= asize)
             {
-                place(bp, size);
+                place(bp, asize);
                 return bp;
             }
             bp = GET_PTR(NEXT_PTR_LOC(bp));
@@ -249,7 +249,7 @@ void *mm_malloc(size_t size)
     extend_size = MAX(asize, CHUNKSIZE);
     if ((bp = extend_heap(extend_size / WSIZE)) == NULL)
         return NULL;
-    // place(bp, asize)
+    place(bp, asize);
     return bp;
 }
 
