@@ -89,7 +89,7 @@ void delete_node(void *bp)
     size_t size = GET_SIZE(HDRP(bp));
     int free_block_class_index = get_free_block_class(size);
 
-    void *current_block = bp;
+    // void *current_block = bp;
     void *prev_block = GET_PTR(PREV_PTR_LOC(bp));
     void *next_block = GET_PTR(NEXT_PTR_LOC(bp));
 
@@ -171,8 +171,17 @@ int mm_init(void)
 
 void place(void *bp, size_t size)
 {
-    // PUT()
-    // if ()
+    char *remaining_free_block;
+
+    remaining_free_block = NEXT_BLKP(bp);
+    PUT(HDRP(remaining_free_block), PACK(GET_SIZE(HDRP(bp)) - asize, 0));
+    PUT(FTRP(remaining_free_block), PACK(GET_SIZE(HDRP(bp)) - asize, 0));
+
+    delete_node(free_list[i]);
+    store_free_block(remaining_free_block);
+
+    PUT(HDRP(bp), PACK(asize, 1));
+    PUT(FTRP(bp), PACK(asize, 1));
 }
 
 /* 
@@ -188,7 +197,6 @@ void *mm_malloc(size_t size)
     size_t extend_size;
     char *bp;
     int free_block_class_index;
-    char *remaining_free_block;
 
     if (size == 0)
         return NULL;
@@ -201,20 +209,15 @@ void *mm_malloc(size_t size)
     free_block_class_index = get_free_block_class(asize);
     for (int i=free_block_class_index; i<CLASS_SIZE; i++)
     {
-        if (free_list[i] != NULL)
+        bp = free_list[i];
+        while (bp != NULL)
         {
-            bp = free_list[i];
-            remaining_free_block = NEXT_BLKP(bp);
-            PUT(HDRP(remaining_free_block), PACK(GET_SIZE(HDRP(bp)) - asize, 0));
-            PUT(FTRP(remaining_free_block), PACK(GET_SIZE(HDRP(bp)) - asize, 0));
-
-            delete_node(free_list[i]);
-            store_free_block(remaining_free_block);
-
-            PUT(HDRP(bp), PACK(asize, 1));
-            PUT(FTRP(bp), PACK(asize, 1));
-            
-            return bp;
+            if (GET_SIZE(HDRP(free_list[i])) >= asize)
+            {
+                place(bp, size);
+                return bp;
+            }
+            bp = GET_PTR(NEXT_PTR_LOC(bp));
         }
     }
 
