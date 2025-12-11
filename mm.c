@@ -129,7 +129,7 @@ static void *coalesce(void *bp)
     }
     else if (!next_alloc  &&  prev_alloc) // coalesce with next block
     {
-        delete_node(NEXT_BLKP(bp));
+        delete_node(PREV_BLKP(bp));
 
         size += GET_SIZE(HDRP(NEXT_BLKP(bp)));
         PUT(HDRP(NEXT_BLKP(bp)), PACK(size, 0));
@@ -140,7 +140,7 @@ static void *coalesce(void *bp)
     else
     {
         delete_node(PREV_BLKP(bp));
-        delete_node(NEXT_BLKP(bp));
+
 
         size += GET_SIZE(HDRP(NEXT_BLKP(bp))) + GET_SIZE(HDRP(PREV_BLKP(bp)));
         PUT(HDRP(PREV_BLKP(bp)), PACK(size, 0));
