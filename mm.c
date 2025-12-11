@@ -69,6 +69,18 @@ int get_free_block_class(size_t size)
     return count;
 }
 
+void store_free_block(void *bp)
+{
+    size_t size = GET_SIZE(HDRP(bp));
+    int free_block_class_index = get_free_block_class(size);
+
+    PUT(NEXT_PTR_LOC(bp), free_list[free_block_class_index]);
+    PUT(PREV_PTR_LOC(bp), NULL);
+    if (GET(free_list[free_block_class_index]) != NULL)
+        PUT(PREV_PTR_LOC(free_list[free_block_class_index]), bp);
+    free_list[free_block_class_index] = bp;
+}
+
 static void *coalesce(void *bp)
 {
     // so this function should recieve a pointer, which is currently freed block
