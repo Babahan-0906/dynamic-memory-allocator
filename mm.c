@@ -169,19 +169,27 @@ int mm_init(void)
     return 0;
 }
 
-void place(void *bp, size_t size)
+void place(void *bp, size_t asize)
 {
-    char *remaining_free_block;
+    size_t org_size = GET_SIZE(HDRP(bp));
+    delete_node(bp);
 
-    remaining_free_block = NEXT_BLKP(bp);
-    PUT(HDRP(remaining_free_block), PACK(GET_SIZE(HDRP(bp)) - asize, 0));
-    PUT(FTRP(remaining_free_block), PACK(GET_SIZE(HDRP(bp)) - asize, 0));
+    if ((org_size - asize) >= (2 * DSIZE)) // if remainder big enough then try splitting
+    {
+        PUT(HDRP(bp), PACK(asize, 1));
+        PUT(FTRP(bp), PACK(asize, 1));
+        
+        void *remaining_free_block = NEXT_BLKP(bp);
+        PUT(HDRP(remaining_free_block), PACK(org_size - asize, 0));
+        PUT(FTRP(remaining_free_block), PACK(org_size - asize, 0));
 
-    delete_node(free_list[i]);
-    store_free_block(remaining_free_block);
-
-    PUT(HDRP(bp), PACK(asize, 1));
-    PUT(FTRP(bp), PACK(asize, 1));
+        store_free_block(remaining_free_block);
+    }
+    else
+    {
+        PUT(HDRP(bp), PACK(org_size, 1));
+        PUT(FTRP(bp), PACK(org_size, 1));
+    }
 }
 
 /* 
