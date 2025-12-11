@@ -48,7 +48,7 @@
 #define PREV_BLKP(bp) ((char *)(bp) - GET_SIZE(((char *)(bp) - DSIZE)))
 
 #define PREV_PTR_LOC(bp)  ((char *)(bp))
-#define NEXT_PTR_LOC(bp)  ((char *)(bp) + WSIZE)
+#define NEXT_PTR_LOC(bp)  ((char *)(bp) + DSIZE)
 #define CLASS_SIZE 20
 /*
 index 2^0 - size 1
@@ -64,7 +64,7 @@ int get_free_block_class(size_t size)
 {
     // dry run: 5 / 2 -> 2 / 2 -> 1 / 2 -> 0 => 3, 2^3 = 8;
     int count = 0;
-    while (size != 0)
+    while (size > 0  &&  count < CLASS_SIZE - 1)
     {
         count ++;
         size /= 2;
@@ -257,7 +257,7 @@ void *mm_malloc(size_t size)
  */
 void mm_free(void *ptr)
 {
-    size_t size = GET_SIZE(ptr);
+    size_t size = GET_SIZE(HDRP(ptr));
     PUT(HDRP(ptr), PACK(size, 0));
     PUT(FTRP(ptr), PACK(size, 0));
     coalesce(ptr);
@@ -283,16 +283,24 @@ void *mm_realloc(void *ptr, size_t size)
     return newptr;
 }
 
+int mm_check()
+{
+    /*
+    - check prologoue & epilogue
+    - check header footer of each block
+    - check for coalescednes, i.e if two free block combined
+    - if free blocks marked free (prev/next ptrs, 0 bit)
+    - 
+    */
+    void *bp;
 
+    if (GET_SIZE(HDRP(heap_head)) != DSIZE || !GET_ALLOC(HDRP(heap_head))) {
+        printf("(error) prologue header not correct\n");
+        return 0;
+    }
 
-
-
-
-
-
-
-
-
-
-
-
+    if (GET_SIZE(FTRP(heap_head)) != DSIZE || !GET_ALLOC(FTRP(heap_head))) {
+        printf("(error) prologue footer incorrect\n");
+        return 0;
+    }
+}
