@@ -110,9 +110,19 @@ int mm_init(void)
     return O;
 }
 
-void best_fit(size_t size_alloc)
+void first_fit(size_t size_alloc)
 {
-    
+    char* curr = heap_head;
+    while (GET_SIZE(HDRP(curr)) != 0 && GET_ALLOC(HDRP(curr)) != 1)
+    {
+        if (GET_ALLOC(HDRP(curr)) == 0)
+        {
+            if (size_alloc <= GET_SIZE(HDRP(curr)))
+                return curr;
+        }
+        curr += WSIZE;
+    }
+    return NULL;
 }
 
 /* 
@@ -135,7 +145,7 @@ void *mm_malloc(size_t size)
     else
         asize = DSIZE * ((size + DSIZE + DSIZE - 1) / DSIZE);
 
-    if ((bp = best_fit(asize)) != NULL)
+    if ((bp = first_fit(asize)) != NULL)
     {
         // place(bp, asize);
         return bp;
