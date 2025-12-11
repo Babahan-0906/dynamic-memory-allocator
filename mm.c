@@ -46,7 +46,7 @@
 
 #define PREV_PTR_LOC(bp)  ((char *)(bp))
 #define NEXT_PTR_LOC(bp)  ((char *)(bp) + WSIZE)
-#define CLASS_SIZE 20;
+#define CLASS_SIZE 20
 /*
 index 2^0 - size 1
 index 2^1 - size 2
@@ -95,7 +95,7 @@ void delete_node(void *bp)
     if (prev_block != NULL)
         PUT(NEXT_PTR_LOC(prev_block), next_block);
     if (next_block != NULL)
-        PUT(PREV_PTR_LOC(next_block), PREV);
+        PUT(PREV_PTR_LOC(next_block), prev_block);
 }
 
 static void *coalesce(void *bp)
@@ -166,27 +166,9 @@ int mm_init(void)
     return 0;
 }
 
-static void *first_fit(size_t size_alloc)
-{
-    char* curr = heap_head;
-    while (!(GET_SIZE(HDRP(curr)) == 0 && GET_ALLOC(HDRP(curr)) == 1))
-    {
-        if (GET_ALLOC(HDRP(curr)) == 0)
-        {
-            if (size_alloc <= GET_SIZE(HDRP(curr)))
-            {
-                // PUT(HDRP(curr), PACK())
-                return curr;
-            }
-        }
-        curr = NEXT_BLKP(curr);
-    }
-    return NULL;
-}
-
 void place(void *bp, size_t size)
 {
-    PUT()
+    // PUT()
     // if ()
 }
 
