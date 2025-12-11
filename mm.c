@@ -44,6 +44,9 @@
 #define NEXT_BLKP(bp) ((char *)(bp) + GET_SIZE(((char *)(bp) - WSIZE)))
 #define PREV_BLKP(bp) ((char *)(bp) - GET_SIZE(((char *)(bp) - DSIZE)))
 
+#define PREV_PTR_LOC(bp)  ((char *)(bp))
+#define NEXT_PTR_LOC(bp)  ((char *)(bp) + WSIZE)
+
 static char *heap_head;
 
 static void *coalesce(void *bp)
@@ -132,6 +135,7 @@ static void *first_fit(size_t size_alloc)
 
 void place(void *bp, size_t size)
 {
+    PUT()
     // if ()
 }
 
