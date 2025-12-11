@@ -42,6 +42,8 @@
 #define NEXT_BLKP(bp) ((char *)(bp) + GET_SIZE(((char *)(bp) - WSIZE)))
 #define PREV_BLKP(bp) ((char *)(bp) - GET_SIZE(((char *)(bp) - DSIZE)))
 
+static char *heap_head;
+
 static void *coalesce(void *bp)
 {
     // so this function should recieve a pointer, which is currently freed block
@@ -95,17 +97,22 @@ static void *extend_heap(size_t words)
  */
 int mm_init(void)
 {
-    if ((heap_listp = mem_sbrk(4*WSIZE)) == (void *)-1)
+    if ((heap_head = mem_sbrk(4*WSIZE)) == (void *)-1)
         return -1;
-    PUT(heap_listp, O);
-    PUT(heap_listp + (1*WSIZE), PACK(DSIZE, 1));
-    PUT(heap_listp + (2*WSIZE), PACK(DSIZE, 1));
-    PUT(heap_listp + (3*WSIZE), PACK(O, 1));
-    heap_listp += (2*WSIZE);
+    PUT(heap_head, O);
+    PUT(heap_head + (1*WSIZE), PACK(DSIZE, 1));
+    PUT(heap_head + (2*WSIZE), PACK(DSIZE, 1));
+    PUT(heap_head + (3*WSIZE), PACK(O, 1));
+    heap_head += (2*WSIZE);
     
     if (extend_heap(CHUNKSIZE/WSIZE) == NULL)
         return -1;
     return O;
+}
+
+void best_fit(size_t size_alloc)
+{
+    
 }
 
 /* 
@@ -114,14 +121,30 @@ int mm_init(void)
  */
 void *mm_malloc(size_t size)
 {
-    int newsize = ALIGN(size + SIZE_T_SIZE);
-    void *p = mem_sbrk(newsize);
-    if (p == (void *)-1)
-	return NULL;
-    else {
-        *(size_t *)p = size;
-        return (void *)((char *)p + SIZE_T_SIZE);
+    /*
+    so here i should go through my heap header pointer, and check each blocks header ifts free and fits the size
+    */
+    size_t asize;
+    size_t extend_size;
+
+    if (size == 0)
+        return NULL;
+    
+    if (size <= DSIZE)
+        asize = DSIZE * 2;
+    else
+        asize = DSIZE * ((size + DSIZE + DSIZE - 1) / DSIZE);
+
+    if ((bp = best_fit(asize)) != NULL)
+    {
+        // place(bp, asize);
+        return bp;
     }
+    extend_size = MAX(asize, CHUNKSIZE);
+    if ((bp == extend_heap(extend_size / WSIZE) == NULL))
+        return NULL;
+    // place(bp, asize)
+    return bp;
 }
 
 /*
