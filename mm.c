@@ -202,6 +202,8 @@ void *mm_malloc(size_t size)
     size_t asize;
     size_t extend_size;
     char *bp;
+    int free_block_class_index;
+    void remaining_free_block;
 
     if (size == 0)
         return NULL;
@@ -211,11 +213,27 @@ void *mm_malloc(size_t size)
     else
         asize = DSIZE * ((size + DSIZE + DSIZE - 1) / DSIZE);
 
-    if ((bp = first_fit(asize)) != NULL)
+    free_block_class_index = get_free_block_class(asize);
+    for (int i=free_block_class_index; i<CLASS_SIZE; i++)
     {
-        // place(bp, asize);
-        return bp;
+        if (free_list[i] != NULL)
+        {
+            bp = free_list[i];
+            remaining_free_block = NEXT_BLKP(bp);
+            PUT(HDRP(remaining_free_block), PACK(GET_SIZE(HDRP(bp)) - asize, 0));
+            PUT(FTRP(remaining_free_block), PACK(GET_SIZE(HDRP(bp)) - asize, 0));
+
+            delete_node(free_list[i]);
+            store_free_block(remaining_free_block);
+
+            PUT(HDRP(bp), PACK(asize, 1));
+            PUT(FTRP(bp), PACK(asize, 1));
+            
+            return bp;
+        }
     }
+
+    //----
     extend_size = MAX(asize, CHUNKSIZE);
     if ((bp = extend_heap(extend_size / WSIZE)) == NULL)
         return NULL;
