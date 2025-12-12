@@ -45,11 +45,11 @@
 #define PREV_PTR_LOC(bp)  ((char *)(bp))
 #define NEXT_PTR_LOC(bp)  ((char *)(bp) + WSIZE)
 
-// #define CLASS_SIZE 20
+#define CLASS_SIZE 20
 
 // static void *free_list[CLASS_SIZE];
 static char *heap_head;
-#define FREE_LIST_PTR(i) ((char *)(heap_listp) + (i * WSIZE))
+#define FREE_LIST_PTR(i) ((char *)(heap_head) + (i * WSIZE))
 #define GET_FREE_LIST(i) (*(void **)(FREE_LIST_PTR(i)))
 #define SET_FREE_LIST(i, ptr) (*(void **)(FREE_LIST_PTR(i)) = (ptr))
 
@@ -73,11 +73,11 @@ void store_free_block(void *bp)
     size_t size = GET_SIZE(HDRP(bp));
     int free_block_class_index = get_free_block_class(size);
 
-    PUT_PTR(NEXT_PTR_LOC(bp), free_list[free_block_class_index]);
+    PUT_PTR(NEXT_PTR_LOC(bp), GET_FREE_LIST(free_block_class_index));
     PUT_PTR(PREV_PTR_LOC(bp), NULL);
-    if (free_list[free_block_class_index] != NULL)
-        PUT_PTR(PREV_PTR_LOC(free_list[free_block_class_index]), bp);
-    free_list[free_block_class_index] = bp;
+    if (GET_FREE_LIST(free_block_class_index) != NULL)
+        PUT_PTR(PREV_PTR_LOC(GET_FREE_LIST(free_block_class_index)), bp);
+    SET_FREE_LIST(free_block_class_index, bp);
 
     // printf("mm_check at store_free_block: %d\n", mm_check());
 }
@@ -92,7 +92,7 @@ void delete_node(void *bp)
     void *next_block = GET_PTR(NEXT_PTR_LOC(bp));
 
     if (prev_block == NULL)
-        free_list[free_block_class_index] = next_block;
+        SET_FREE_LIST(free_block_class_index, next_block);
     if (prev_block != NULL)
         PUT_PTR(NEXT_PTR_LOC(prev_block), next_block);
     if (next_block != NULL)
@@ -175,19 +175,23 @@ static void *extend_heap(size_t words)
 
 int mm_init(void)
 {
-    for (int i = 0; i<CLASS_SIZE; i++) {
-        free_list[i] = NULL;
-    }
+    // storing classes 
+    int init_size = (CLASS_SIZE + 4) * WSIZE;
+    char *prologue_ptr;
 
     void *first_empty_block;
-    if ((heap_head = mem_sbrk(4*WSIZE)) == (void *)-1)
+    if ((heap_head = mem_sbrk(init_size)) == (void *)-1)
         return -1;
+    for (int i = 0; i<CLASS_SIZE; i++) {
+        SET_FREE_LIST(i, NULL);
+    }
 
-    PUT(heap_head, 0);
-    PUT(heap_head + (1*WSIZE), PACK(DSIZE, 1));
-    PUT(heap_head + (2*WSIZE), PACK(DSIZE, 1));
-    PUT(heap_head + (3*WSIZE), PACK(0, 1));
-    heap_head += (2*WSIZE);
+    prologue_ptr = heap_head + (CLASS_SIZE * WSIZE); // skip free block class region
+    PUT(prologue_ptr, 0);
+    PUT(prologue_ptr + (1*WSIZE), PACK(DSIZE, 1));
+    PUT(prologue_ptr + (2*WSIZE), PACK(DSIZE, 1));
+    PUT(prologue_ptr + (3*WSIZE), PACK(0, 1));
+    // heap_head += (2*WSIZE);
     
     if ((first_empty_block = extend_heap(CHUNKSIZE/WSIZE)) == NULL)
         return -1;
@@ -245,7 +249,7 @@ void *mm_malloc(size_t size)
     free_block_class_index = get_free_block_class(asize);
     for (int i=free_block_class_index; i<CLASS_SIZE; i++)
     {
-        bp = free_list[i];
+        bp = GET_FREE_LIST(i);
         while (bp != NULL)
         {
             if (GET_SIZE(HDRP(bp)) >= asize)
