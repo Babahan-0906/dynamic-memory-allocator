@@ -297,7 +297,12 @@ void *mm_realloc(void *ptr, size_t size)
         - check if neighbor is free
             yes -- stretch
             no -- reallocate to a completely new free block
+    
+    todo:
+        need to try to shrink space without mimicing shrink
+
     */
+
     size_t asize;
     size_t old_size;
     void *newptr;
@@ -309,7 +314,17 @@ void *mm_realloc(void *ptr, size_t size)
     else asize = DSIZE * ((size + (DSIZE) + (DSIZE - 1)) / DSIZE);
     
     old_size = GET_SIZE(HDRP(ptr));
-    if (old_size >= asize) { // 
+    if (old_size >= asize) {
+        
+        PUT(HDRP(ptr), PACK(asize, 1));
+        PUT(FTRP(ptr), PACK(asize, 1));
+
+        void *remaining_free_block = NEXT_BLKP(ptr);
+        PUT(HDRP(remaining_free_block), PACK(old_size - asize, 0));
+        PUT(FTRP(remaining_free_block), PACK(old_size - asize, 0));
+
+        coalesce(remaining_free_block);
+
         return ptr;
     }
 
