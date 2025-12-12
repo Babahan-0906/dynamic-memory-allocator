@@ -293,26 +293,46 @@ void mm_free(void *ptr)
 void *mm_realloc(void *ptr, size_t size)
 {
     // printf("mm_check at mm_realloc: %d\n", mm_check());
-
-    // void *oldptr = ptr;
+    /*
+        - check if neighbor is free
+            yes -- stretch
+            no -- reallocate to a completely new free block
+    */
+    size_t asize;
+    size_t old_size;
     void *newptr;
-    size_t copySize;
-
+    
     if (ptr == NULL) return mm_malloc(size);
     if (size == 0) { mm_free(ptr); return NULL; }
+
+    if (size <= DSIZE) asize = 2 * DSIZE;
+    else asize = DSIZE * ((size + (DSIZE) + (DSIZE - 1)) / DSIZE);
     
+    old_size = GET_SIZE(HDRP(ptr));
+    if (old_size >= asize) { // 
+        return ptr;
+    }
+
+    void *next_bp = NEXT_BLKP(ptr);
+    size_t next_size = GET_SIZE(HDRP(next_bp));
+
+    if (!GET_ALLOC(HDRP(next_bp))  &&  ((old_size + next_size)) >= asize) // stretch
+    {
+        delete_node(next_bp);
+
+        PUT(HDRP(ptr), PACK(old_size + next_size, 1));
+        PUT(FTRP(ptr), PACK(old_size + next_size, 1));
+
+        return ptr;
+    }
+
     newptr = mm_malloc(size);
     if (newptr == NULL)
       return NULL;
       
-    size_t oldSize = GET_SIZE(HDRP(ptr));
-    copySize = oldSize - DSIZE;           
-    
-    if (size < copySize)
-      copySize = size;
-      
-    memcpy(newptr, ptr, copySize);
+    memcpy(newptr, ptr, old_size - DSIZE);
     mm_free(ptr);
+
     return newptr;
 }
 
