@@ -43,7 +43,7 @@
 #define PREV_BLKP(bp) ((char *)(bp) - GET_SIZE(((char *)(bp) - DSIZE)))
 
 #define PREV_PTR_LOC(bp)  ((char *)(bp))
-#define NEXT_PTR_LOC(bp)  ((char *)(bp) + DSIZE)
+#define NEXT_PTR_LOC(bp)  ((char *)(bp) + WSIZE)
 
 #define CLASS_SIZE 20
 
@@ -76,7 +76,7 @@ void store_free_block(void *bp)
         PUT_PTR(PREV_PTR_LOC(free_list[free_block_class_index]), bp);
     free_list[free_block_class_index] = bp;
 
-    printf("mm_check at store_free_block: %d\n", mm_check());
+    // printf("mm_check at store_free_block: %d\n", mm_check());
 }
 
 void delete_node(void *bp)
@@ -95,7 +95,7 @@ void delete_node(void *bp)
     if (next_block != NULL)
         PUT_PTR(PREV_PTR_LOC(next_block), prev_block);
 
-    printf("mm_check at delete_node: %d\n", mm_check());
+    // printf("mm_check at delete_node: %d\n", mm_check());
 }
 
 static void *coalesce(void *bp)
@@ -103,14 +103,14 @@ static void *coalesce(void *bp)
     // so this function should recieve a pointer, which is currently freed block
     // check if one block behind is allocated or not, check the block after footer of bp whether its allocated or not
     // if allocated merge
-    size_t prev_alloc = GET_ALLOC(FTRP(PREV_BLKP(bp)));
+    size_t prev_alloc = (bp == heap_head) ? 1 : GET_ALLOC(FTRP(PREV_BLKP(bp)));
     size_t next_alloc = GET_ALLOC(HDRP(NEXT_BLKP(bp)));
     size_t size = GET_SIZE(HDRP(bp));
 
     if (next_alloc  &&  prev_alloc)
     {
         store_free_block(bp);
-        printf("mm_check at coalesce: %d\n", mm_check());
+        // printf("mm_check at coalesce: %d\n", mm_check());
         return bp;
     }
     
@@ -130,8 +130,8 @@ static void *coalesce(void *bp)
         delete_node(PREV_BLKP(bp));
 
         size += GET_SIZE(HDRP(NEXT_BLKP(bp)));
-        PUT(HDRP(NEXT_BLKP(bp)), PACK(size, 0));
         PUT(HDRP(bp), PACK(size, 0));
+        PUT(FTRP(bp), PACK(size, 0));
         
         store_free_block(bp);
     }
@@ -148,7 +148,7 @@ static void *coalesce(void *bp)
         store_free_block(bp);
     }
 
-    printf("mm_check at coalesce: %d\n", mm_check());
+    // printf("mm_check at coalesce: %d\n", mm_check());
     return bp;
 }
 
@@ -166,12 +166,16 @@ static void *extend_heap(size_t words)
 
     bp = coalesce(bp);
 
-    printf("mm_check at extend_heap: %d\n", mm_check());
+    // printf("mm_check at extend_heap: %d\n", mm_check());
     return bp;
 }
 
 int mm_init(void)
 {
+    for (int i = 0; i<CLASS_SIZE; i++) {
+        free_list[i] = NULL;
+    }
+
     void *first_empty_block;
     if ((heap_head = mem_sbrk(4*WSIZE)) == (void *)-1)
         return -1;
@@ -185,7 +189,7 @@ int mm_init(void)
     if ((first_empty_block = extend_heap(CHUNKSIZE/WSIZE)) == NULL)
         return -1;
 
-    printf("mm_check at mm_init: %d\n", mm_check());
+    // printf("mm_check at mm_init: %d\n", mm_check());
     return 0;
 }
 
@@ -211,7 +215,7 @@ void place(void *bp, size_t asize)
         PUT(FTRP(bp), PACK(org_size, 1));
     }
 
-    printf("mm_check at place: %d\n", mm_check());
+    // printf("mm_check at place: %d\n", mm_check());
 }
 
 /* 
@@ -220,7 +224,7 @@ void place(void *bp, size_t asize)
  */
 void *mm_malloc(size_t size)
 {
-    printf("mm_check at mm_malloc: %d\n", mm_check());
+    // printf("mm_check at mm_malloc: %d\n", mm_check());
 
     size_t asize;
     size_t extend_size;
@@ -244,7 +248,7 @@ void *mm_malloc(size_t size)
             if (GET_SIZE(HDRP(bp)) >= asize)
             {
                 place(bp, asize);
-                printf("mm_check at mm_malloc: %d\n", mm_check());
+                // printf("mm_check at mm_malloc: %d\n", mm_check());
                 return bp;
             }
             bp = GET_PTR(NEXT_PTR_LOC(bp));
@@ -257,7 +261,7 @@ void *mm_malloc(size_t size)
 
     place(bp, asize);
 
-    printf("mm_check at mm_malloc: %d\n", mm_check());
+    // printf("mm_check at mm_malloc: %d\n", mm_check());
     return bp;
 }
 
@@ -266,14 +270,14 @@ void *mm_malloc(size_t size)
  */
 void mm_free(void *ptr)
 {
-    printf("mm_check at mm_free: %d\n", mm_check());
+    // printf("mm_check at mm_free: %d\n", mm_check());
 
     size_t size = GET_SIZE(HDRP(ptr));
     PUT(HDRP(ptr), PACK(size, 0));
     PUT(FTRP(ptr), PACK(size, 0));
     coalesce(ptr);
 
-    printf("mm_check at mm_free: %d\n", mm_check());
+    // printf("mm_check at mm_free: %d\n", mm_check());
 }
 
 /*
@@ -281,38 +285,46 @@ void mm_free(void *ptr)
  */
 void *mm_realloc(void *ptr, size_t size)
 {
-    printf("mm_check at mm_realloc: %d\n", mm_check());
+    // printf("mm_check at mm_realloc: %d\n", mm_check());
 
-    void *oldptr = ptr;
+    // void *oldptr = ptr;
     void *newptr;
     size_t copySize;
+
+    if (ptr == NULL) return mm_malloc(size);
+    if (size == 0) { mm_free(ptr); return NULL; }
     
     newptr = mm_malloc(size);
     if (newptr == NULL)
       return NULL;
-
-    copySize = *(size_t *)((char *)oldptr - SIZE_T_SIZE);
+      
+    size_t oldSize = GET_SIZE(HDRP(ptr));
+    copySize = oldSize - DSIZE;           
+    
     if (size < copySize)
       copySize = size;
-
-    memcpy(newptr, oldptr, copySize);
-    mm_free(oldptr);
-
-    printf("mm_check at mm_realloc: %d\n", mm_check());
+      
+    memcpy(newptr, ptr, copySize);
+    mm_free(ptr);
     return newptr;
 }
 
 int mm_check()
 {
+    /*
+    * - check prologoue & epilogue 
+    - check header footer of each block 
+    - check for coalescednes, i.e if two free block combined 
+    - if free blocks marked free (prev/next ptrs, 0 bit) - */
     void *bp;
 
     if (GET_SIZE(HDRP(heap_head)) != DSIZE || !GET_ALLOC(HDRP(heap_head))) {
-        printf("(error) prologue header not correct\n");
+        // printf("(error) prologue header not correct\n");
         return 0;
     }
 
     if (GET_SIZE(FTRP(heap_head)) != DSIZE || !GET_ALLOC(FTRP(heap_head))) {
-        printf("(error) prologue footer incorrect\n");
+        // printf("(error) prologue footer incorrect\n");
         return 0;
     }
 
@@ -321,7 +333,7 @@ int mm_check()
         bp = NEXT_BLKP(bp);
 
     if (GET_SIZE(HDRP(bp)) != 0 || !GET_ALLOC(HDRP(bp))) {
-        printf("(error) epilog incorrect\n");
+        // printf("(error) epilogoue incorrect\n");
         return 0;
     }
 
