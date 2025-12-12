@@ -45,10 +45,13 @@
 #define PREV_PTR_LOC(bp)  ((char *)(bp))
 #define NEXT_PTR_LOC(bp)  ((char *)(bp) + WSIZE)
 
-#define CLASS_SIZE 20
+// #define CLASS_SIZE 20
 
-static void *free_list[CLASS_SIZE];
+// static void *free_list[CLASS_SIZE];
 static char *heap_head;
+#define FREE_LIST_PTR(i) ((char *)(heap_listp) + (i * WSIZE))
+#define GET_FREE_LIST(i) (*(void **)(FREE_LIST_PTR(i)))
+#define SET_FREE_LIST(i, ptr) (*(void **)(FREE_LIST_PTR(i)) = (ptr))
 
 int mm_check();
 
