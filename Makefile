@@ -2,23 +2,24 @@
 # Students' Makefile for the Malloc Lab
 #
 
-CC = gcc
-CFLAGS = -Wall -O2 -m32 -Wno-unused-result
 
-OBJS = mdriver.o mm.o memlib.o fsecs.o fcyc.o clock.o ftimer.o
+CC = gcc
+CFLAGS = -Wall -O2 -m32 -Wno-unused-result -I./tests/driver -I.
+
+OBJS = tests/driver/mdriver.o mm.o tests/driver/memlib.o tests/driver/fsecs.o tests/driver/fcyc.o tests/driver/clock.o tests/driver/ftimer.o
 
 mdriver: $(OBJS)
 	$(CC) $(CFLAGS) -o mdriver $(OBJS)
 
-mdriver.o: mdriver.c fsecs.h fcyc.h clock.h memlib.h config.h mm.h
-memlib.o: memlib.c memlib.h
-mm.o: mm.c mm.h memlib.h
-fsecs.o: fsecs.c fsecs.h config.h
-fcyc.o: fcyc.c fcyc.h
-ftimer.o: ftimer.c ftimer.h config.h
-clock.o: clock.c clock.h
+tests/driver/mdriver.o: tests/driver/mdriver.c tests/driver/fsecs.h tests/driver/fcyc.h tests/driver/clock.h tests/driver/memlib.h tests/driver/config.h mm.h
+tests/driver/memlib.o: tests/driver/memlib.c tests/driver/memlib.h
+mm.o: mm.c mm.h tests/driver/memlib.h
+tests/driver/fsecs.o: tests/driver/fsecs.c tests/driver/fsecs.h tests/driver/config.h
+tests/driver/fcyc.o: tests/driver/fcyc.c tests/driver/fcyc.h
+tests/driver/ftimer.o: tests/driver/ftimer.c tests/driver/ftimer.h tests/driver/config.h
+tests/driver/clock.o: tests/driver/clock.c tests/driver/clock.h
 
 clean:
-	rm -f *~ *.o mdriver
+	rm -f *~ *.o mdriver tests/driver/*.o
 
 

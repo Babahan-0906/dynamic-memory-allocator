@@ -1,0 +1,7 @@
+# Build Artifacts
+*.o
+*~
+mdriver
+
+# Restricted/Copyrighted Materials
+tests/
