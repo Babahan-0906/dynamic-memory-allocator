@@ -1,52 +1,38 @@
-#####################################################################
-# CS:APP Malloc Lab
-# Handout files for students
-#
-# Copyright (c) 2002, R. Bryant and D. O'Hallaron, All rights reserved.
-# May not be used, modified, or copied without permission.
-#
-######################################################################
+# Dynamic Memory Allocator
 
-***********
-Main Files:
-***********
+A custom implementation of a dynamic memory allocator (malloc, free, realloc) in C.
 
-mm.{c,h}	
-	Your solution malloc package. mm.c is the file that you
-	will be handing in, and is the only file you should modify.
+## Build and Run
 
-mdriver.c	
-	The malloc driver that tests your mm.c file
+### Prerequisites
+- GCC (with 32-bit support)
+- Make
 
-short{1,2}-bal.rep
-	Two tiny tracefiles to help you get started. 
+**Note for 64-bit Users:**
+This project requires 32-bit libraries. If you are on a 64-bit system (e.g Ubuntu 24.04), install `gcc-multilib`:
+```bash
+sudo apt install gcc-multilib
+```
 
-Makefile	
-	Builds the driver
+### Compilation
+To build the driver (`mdriver`):
+```bash
+make
+```
 
-**********************************
-Other support files for the driver
-**********************************
+## Project Structure
 
-config.h	Configures the malloc lab driver
-fsecs.{c,h}	Wrapper function for the different timer packages
-clock.{c,h}	Routines for accessing the Pentium and Alpha cycle counters
-fcyc.{c,h}	Timer functions based on cycle counters
-ftimer.{c,h}	Timer functions based on interval timers and gettimeofday()
-memlib.{c,h}	Models the heap and sbrk function
+- `mm.c`: Core allocator implementation.
+- `mm.h`: Allocator header.
+- `Makefile`: Build configuration.
 
-*******************************
-Building and running the driver
-*******************************
-To build the driver, type "make" to the shell.
+## Design Overview (Achieves 92.7/100 on provided benchmark)
 
-To run the driver on a tiny test trace:
+- **Explicit Free List**: The allocator uses an explicit free list with a doubly linked list of free blocks. I initially implemented an implicit free list, but it proved too slow. The explicit design allows O(1) removal of blocks from the free list during allocation.
 
-	unix> mdriver -V -f short1-bal.rep
+- **Segregated Lists**: Then I used segregated lists to further optimize the performance. Free blocks are categorized into size classes (e.g: 1–2 words, 4–8 words, 2^k..), with each class maintaining its own free list. This significantly reduces search time by limiting traversal to blocks of relevant sizes.
 
-The -V option prints out helpful tracing and summary information.
+- **Heap Prologue Storage**: One non-trivial design challenge was deciding where to store the size-class head pointers. I utilized unused space in the heap prologue to store the list heads for each class, keeping metadata within the heap and avoiding external data structures.
 
-To get a list of the driver flags:
-
-	unix> mdriver -h
-
+## Credits
+The files I used for benchmarking were provided by the CS:APP. The core allocator implementation (`mm.c`) is my own work.
